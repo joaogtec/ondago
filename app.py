@@ -62,6 +62,38 @@ limiter = Limiter(
     default_limits=["200 per day", "50 per hour"]
 )
 
+# Cookie de sessão: só por HTTPS em produção, inacessível a JavaScript,
+# e não enviado em pedidos POST vindos de outros sites.
+app.config.update(
+    SESSION_COOKIE_SECURE=EM_PRODUCAO,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+)
+
+# 'unsafe-inline' é necessário enquanto os templates usarem <style>, style="",
+# <script> e onclick inline. As fontes vêm do Google Fonts (base.html).
+CSP = '; '.join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+@app.after_request
+def headers_seguranca(resp):
+    resp.headers['Content-Security-Policy'] = CSP
+    resp.headers['X-Frame-Options'] = 'DENY'
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    if EM_PRODUCAO:  # só faz sentido (e só é seguro activar) com HTTPS
+        resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    return resp
+
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'

@@ -351,6 +351,25 @@ def test_upload_imagem_gigante_recusada(client, app, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_headers_de_seguranca(client):
+    """Todas as respostas levam os cabecalhos de seguranca."""
+    r = client.get('/')
+    assert "frame-ancestors 'none'" in r.headers['Content-Security-Policy']
+    assert r.headers['X-Frame-Options'] == 'DENY'
+    assert r.headers['X-Content-Type-Options'] == 'nosniff'
+    assert r.headers['Referrer-Policy'] == 'strict-origin-when-cross-origin'
+
+
+def test_cookie_de_sessao_httponly_samesite(client):
+    """O cookie de sessao e HttpOnly e SameSite=Lax."""
+    registar(client)
+    verificar_email_de(client, 'ana@teste.com')
+    r = client.post('/login', data={'email': 'ana@teste.com', 'senha': 'senha1234'})
+    cookie = r.headers['Set-Cookie']
+    assert 'HttpOnly' in cookie
+    assert 'SameSite=Lax' in cookie
+
+
 def test_minha_conta_sem_login(client):
     """Aceder a /minha_conta sem sessao redireciona para /login."""
     r = client.get('/minha_conta', follow_redirects=False)
