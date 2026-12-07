@@ -14,9 +14,24 @@ from PIL import Image
 
 load_dotenv()
 
+EM_PRODUCAO = bool(os.getenv('RENDER'))  # o Render define RENDER=true
+
 app = Flask(__name__)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
-app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'fallback_key_apenas_para_desenvolvimento')
+# Confia só no IP (X-Forwarded-For) e no protocolo (X-Forwarded-Proto) do proxy do Render.
+# O X-Forwarded-Host NÃO é usado: pode ser forjado pelo cliente.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    if EM_PRODUCAO:
+        raise RuntimeError('SECRET_KEY não definida. Configura-a nas variáveis de ambiente do Render.')
+    SECRET_KEY = secrets.token_hex(32)  # só para desenvolvimento local (sessões perdem-se ao reiniciar)
+app.config['SECRET_KEY'] = SECRET_KEY
+
+# URL pública fixa para links enviados por email (nunca derivada do pedido).
+# O Render define RENDER_EXTERNAL_URL automaticamente.
+APP_BASE_URL = (os.getenv('APP_BASE_URL') or os.getenv('RENDER_EXTERNAL_URL')
+                or 'http://127.0.0.1:5000').rstrip('/')
 
 database_url = os.getenv('DATABASE_URL', 'sqlite:///ondago.db')
 if database_url.startswith('postgres://'):
@@ -59,7 +74,7 @@ def enviar_email_verificacao(usuario):
     token = secrets.token_urlsafe(32)
     usuario.token_verificacao = token
     db.session.commit()
-    link = url_for('verificar_email', token=token, _external=True)
+    link = APP_BASE_URL + url_for('verificar_email', token=token)
     resend.Emails.send({
         "from": "OndaGo <onboarding@resend.dev>",
         "to": usuario.email,
@@ -140,9 +155,9 @@ def verificar_email(token):
     usuario.email_verificado = True
     usuario.token_verificacao = None
     db.session.commit()
-    login_user(usuario)
-    flash(f'Bem-vindo, {usuario.nome}! O teu email foi confirmado.', 'sucesso')
-    return redirect(url_for('index'))
+    # Sem login automático: quem tiver o link não ganha sessão, tem de saber a senha.
+    flash('Email confirmado! Já podes entrar.', 'sucesso')
+    return redirect(url_for('login'))
 
 @app.route('/reenviar_verificacao', methods=['POST'])
 @limiter.limit("5 per minute")

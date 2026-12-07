@@ -4,8 +4,12 @@ from sqlalchemy.pool import StaticPool
 
 import resend
 
+import app as app_module
 from app import app as flask_app, limiter
 from models import db, Usuario, Carona, Reserva
+
+# Emails "enviados" durante o teste actual (o Resend e simulado no fixture)
+EMAILS_ENVIADOS = []
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -31,7 +35,9 @@ def app(monkeypatch):
         'SECRET_KEY': 'test-key-pytest',
     })
     limiter.enabled = False
-    monkeypatch.setattr(resend.Emails, 'send', lambda params: {'id': 'teste'})
+    EMAILS_ENVIADOS.clear()
+    monkeypatch.setattr(resend.Emails, 'send',
+                        lambda params: EMAILS_ENVIADOS.append(params) or {'id': 'teste'})
 
     with flask_app.app_context():
         db.create_all()
@@ -68,10 +74,11 @@ def verificar_email_de(client, email):
 
 def registar_e_verificar(client, nome='Ana Surf', email='ana@teste.com',
                           telefone='910000001', nivel='Iniciante', senha='senha1234'):
-    """Regista e confirma o email — fica com sessao iniciada, como antes
-    de existir a verificacao de email."""
+    """Regista, confirma o email e faz login — fica com sessao iniciada.
+    (Verificar o email nao inicia sessao sozinho; e preciso a senha.)"""
     registar(client, nome, email, telefone, nivel, senha)
-    return verificar_email_de(client, email)
+    verificar_email_de(client, email)
+    return fazer_login(client, email, senha)
 
 
 def fazer_login(client, email, senha):
@@ -107,15 +114,33 @@ def test_registo_utilizador_novo(client):
 
 
 def test_verificar_email_com_token_valido(client):
-    """Visitar o link de verificacao confirma o email e inicia sessao."""
+    """Visitar o link de verificacao confirma o email mas NAO inicia sessao."""
     registar(client)
     r = verificar_email_de(client, 'ana@teste.com')
     assert r.status_code == 200
-    assert 'Bem-vindo' in r.data.decode('utf-8')
+    assert 'Email confirmado' in r.data.decode('utf-8')
 
     usuario = Usuario.query.filter_by(email='ana@teste.com').first()
     assert usuario.email_verificado is True
     assert usuario.token_verificacao is None
+
+    r = client.get('/minha_conta', follow_redirects=False)
+    assert r.status_code == 302
+    assert '/login' in r.headers['Location']
+
+
+def test_link_verificacao_ignora_x_forwarded_host(client):
+    """O link do email usa APP_BASE_URL, mesmo que o pedido traga um
+    X-Forwarded-Host forjado (protecao contra roubo de token)."""
+    client.post('/registro', data={
+        'nome': 'Ana Surf', 'email': 'ana@teste.com', 'telefone': '910000001',
+        'nivel': 'Iniciante', 'senha': 'senha1234',
+    }, headers={'X-Forwarded-Host': 'atacante.example'})
+
+    assert len(EMAILS_ENVIADOS) == 1
+    html = EMAILS_ENVIADOS[0]['html']
+    assert 'atacante.example' not in html
+    assert f'href="{app_module.APP_BASE_URL}/verificar-email/' in html
 
 
 def test_login_sem_verificar_email(client):
