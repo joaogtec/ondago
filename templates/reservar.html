@@ -85,7 +85,11 @@
 
     <div class="info-card">
         <div class="rota">{{ carona.ponto_partida }} → {{ carona.destino }}</div>
+        {% if participa %}
         <p>🏄 {{ carona.motorista.nome }} &nbsp;|&nbsp; 📱 {{ carona.motorista.telefone }}</p>
+        {% else %}
+        <p>🏄 {{ carona.motorista.nome.split()[0] }} &nbsp;|&nbsp; 📱 o contacto aparece depois de reservares</p>
+        {% endif %}
         <p>📅 {{ carona.data }} às {{ carona.hora }}</p>
         <p>🛹 Prancha: {{ carona.tipo_prancha }}</p>
         <span class="badge-vagas">{{ carona.vagas_disponiveis }}/{{ carona.vagas_totais }} vagas disponíveis</span>
@@ -100,9 +104,11 @@
 
     {% if carona.reservas %}
     <p class="passageiros-title">Já confirmados ({{ carona.reservas|length }})</p>
+    {% if participa %}
     {% for r in carona.reservas %}
     <div class="passageiro-item">👤 {{ r.passageiro.nome }}</div>
     {% endfor %}
+    {% endif %}
     {% endif %}
 
 </div>

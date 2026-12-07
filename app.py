@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, render_template, request, redirect, url_for, flash, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -309,6 +309,11 @@ def nova_carona():
 @login_required
 def reservar(carona_id):
     carona = Carona.query.get_or_404(carona_id)
+    # Só o motorista e quem tem reserva vêem telefone e nomes completos
+    participa = (carona.motorista_id == current_user.id or
+                 any(r.usuario_id == current_user.id for r in carona.reservas))
+    if carona.expirada and not participa:
+        abort(404)
 
     if request.method == 'POST':
         ja_reservou = Reserva.query.filter_by(
@@ -328,10 +333,10 @@ def reservar(carona_id):
             reserva = Reserva(carona_id=carona_id, usuario_id=current_user.id)
             db.session.add(reserva)
             db.session.commit()
-            flash('Reserva feita com sucesso!', 'sucesso')
-            return redirect(url_for('index'))
+            flash('Reserva feita com sucesso! Já podes ver o contacto do motorista.', 'sucesso')
+            return redirect(url_for('reservar', carona_id=carona_id))
 
-    return render_template('reservar.html', carona=carona)
+    return render_template('reservar.html', carona=carona, participa=participa)
 
 @app.route('/cancelar_reserva/<int:reserva_id>', methods=['POST'])
 @login_required

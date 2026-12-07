@@ -265,6 +265,44 @@ def test_reservar_vaga(client):
     assert Reserva.query.count() == 1
 
 
+def test_contacto_so_visivel_para_participantes(client):
+    """Quem nao participa nao ve o telefone nem os nomes completos;
+    depois de reservar, ve o telefone do motorista."""
+    registar_e_verificar(client, nome='Ana Motorista', email='motor@teste.com',
+                         telefone='919999999')
+    criar_barca(client)
+    logout(client)
+    registar_e_verificar(client, nome='Bruno Passageiro', email='pass@teste.com')
+    carona_id = Carona.query.first().id
+    client.post(f'/reservar/{carona_id}')
+    logout(client)
+
+    registar_e_verificar(client, nome='Carla Curiosa', email='curiosa@teste.com')
+    pagina = client.get(f'/reservar/{carona_id}').data.decode('utf-8')
+    assert '919999999' not in pagina
+    assert 'Ana Motorista' not in pagina
+    assert 'Bruno Passageiro' not in pagina
+
+    r = client.post(f'/reservar/{carona_id}', follow_redirects=True)
+    pagina = r.data.decode('utf-8')
+    assert '919999999' in pagina
+    assert 'Bruno Passageiro' in pagina
+
+
+def test_barca_expirada_invisivel_para_quem_nao_participa(client):
+    """Barca ja realizada devolve 404 a quem nao fez parte dela."""
+    registar_e_verificar(client, nome='Motorista', email='motor@teste.com')
+    criar_barca(client)
+    carona = Carona.query.first()
+    carona.data = (datetime.now() - timedelta(days=2)).strftime('%d/%m/%Y')
+    db.session.commit()
+    assert client.get(f'/reservar/{carona.id}').status_code == 200  # motorista ve
+    logout(client)
+
+    registar_e_verificar(client, nome='Outro', email='outro@teste.com')
+    assert client.get(f'/reservar/{carona.id}').status_code == 404
+
+
 def test_reservar_propria_barca(client):
     """Motorista nao pode reservar a sua propria barca — nenhuma reserva criada."""
     registar_e_verificar(client)
