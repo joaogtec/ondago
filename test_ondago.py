@@ -143,6 +143,58 @@ def test_link_verificacao_ignora_x_forwarded_host(client):
     assert f'href="{app_module.APP_BASE_URL}/verificar-email/' in html
 
 
+def test_verificar_email_token_adulterado(client):
+    """Um token alterado e rejeitado e a conta continua por verificar."""
+    registar(client)
+    usuario = Usuario.query.filter_by(email='ana@teste.com').first()
+    r = client.get(f'/verificar-email/{usuario.token_verificacao}x', follow_redirects=True)
+    assert 'invalido' in r.data.decode('utf-8')
+    assert Usuario.query.filter_by(email='ana@teste.com').first().email_verificado is False
+
+
+def test_verificar_email_token_expirado(client, monkeypatch):
+    """Um token fora do prazo e rejeitado com mensagem de expiracao."""
+    registar(client)
+    monkeypatch.setattr(app_module, 'TOKEN_VERIFICACAO_VALIDADE', -1)
+    r = verificar_email_de(client, 'ana@teste.com')
+    assert 'expirou' in r.data.decode('utf-8')
+    assert Usuario.query.filter_by(email='ana@teste.com').first().email_verificado is False
+
+
+def test_reenviar_invalida_link_anterior(client):
+    """Pedir um novo link invalida o anterior; so o ultimo funciona."""
+    registar(client)
+    token_antigo = Usuario.query.filter_by(email='ana@teste.com').first().token_verificacao
+    client.post('/reenviar_verificacao', data={'email': 'ana@teste.com'})
+
+    r = client.get(f'/verificar-email/{token_antigo}', follow_redirects=True)
+    assert 'invalido' in r.data.decode('utf-8')
+
+    r = verificar_email_de(client, 'ana@teste.com')
+    assert 'Email confirmado' in r.data.decode('utf-8')
+
+
+def test_reenviar_mesma_resposta_para_email_desconhecido(client):
+    """A resposta nao revela se o email existe, e nada e enviado."""
+    r = client.post('/reenviar_verificacao', data={'email': 'ninguem@teste.com'})
+    assert 'Se existir uma conta' in r.data.decode('utf-8')
+    assert EMAILS_ENVIADOS == []
+
+
+def test_reenviar_limitado_por_email(client):
+    """Mais de 3 pedidos de reenvio por hora para o mesmo email sao bloqueados."""
+    registar(client)
+    limiter.enabled = True
+    try:
+        codigos = [client.post('/reenviar_verificacao',
+                               data={'email': 'ana@teste.com'}).status_code
+                   for _ in range(4)]
+    finally:
+        limiter.reset()
+        limiter.enabled = False
+    assert codigos == [200, 200, 200, 429]
+
+
 def test_login_sem_verificar_email(client):
     """Login com credenciais correctas mas email nao verificado e bloqueado."""
     registar(client)

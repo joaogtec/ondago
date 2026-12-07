@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 import os
 import secrets
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from werkzeug.utils import secure_filename
 from werkzeug.middleware.proxy_fix import ProxyFix
 from PIL import Image
@@ -69,9 +70,17 @@ login_manager.login_message = 'Faz login para continuar.'
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+TOKEN_VERIFICACAO_VALIDADE = 24 * 3600  # segundos
+
+def _serializer_verificacao():
+    # Criado a cada uso para apanhar a SECRET_KEY actual da configuração
+    return URLSafeTimedSerializer(app.config['SECRET_KEY'], salt='verificar-email')
+
 def enviar_email_verificacao(usuario):
     resend.api_key = RESEND_API_KEY
-    token = secrets.token_urlsafe(32)
+    # Token assinado e com data; o nonce torna cada link único, por isso pedir
+    # um novo link invalida o anterior (só o último guardado na BD é aceite).
+    token = _serializer_verificacao().dumps({'id': usuario.id, 'n': secrets.token_urlsafe(8)})
     usuario.token_verificacao = token
     db.session.commit()
     link = APP_BASE_URL + url_for('verificar_email', token=token)
@@ -79,7 +88,8 @@ def enviar_email_verificacao(usuario):
         "from": "OndaGo <onboarding@resend.dev>",
         "to": usuario.email,
         "subject": "Confirma o teu email - OndaGo",
-        "html": f'<p>Clica no link para activar a tua conta:</p><a href="{link}">Activar conta</a>'
+        "html": (f'<p>Clica no link para activar a tua conta:</p><a href="{link}">Activar conta</a>'
+                 '<p>O link é válido durante 24 horas.</p>')
     })
 
 def salvar_foto(ficheiro, usuario_id):
@@ -137,7 +147,6 @@ def registro():
 
         usuario = Usuario(nome=nome, email=email, telefone=telefone, nivel=nivel)
         usuario.set_senha(senha)
-        usuario.token_verificacao = secrets.token_urlsafe(32)
         db.session.add(usuario)
         db.session.commit()
         enviar_email_verificacao(usuario)
@@ -147,8 +156,18 @@ def registro():
 
 @app.route('/verificar-email/<token>')
 def verificar_email(token):
-    usuario = Usuario.query.filter_by(token_verificacao=token).first()
-    if not usuario:
+    try:
+        dados = _serializer_verificacao().loads(token, max_age=TOKEN_VERIFICACAO_VALIDADE)
+    except SignatureExpired:
+        flash('O link de verificação expirou. Entra com o teu email e senha para pedir um novo.', 'erro')
+        return redirect(url_for('login'))
+    except BadSignature:
+        dados = None
+
+    usuario = db.session.get(Usuario, dados.get('id')) if isinstance(dados, dict) else None
+    # Uso único: o token tem de ser o último enviado (é apagado após a verificação)
+    if not usuario or not usuario.token_verificacao or \
+            not secrets.compare_digest(usuario.token_verificacao, token):
         flash('Link de verificacao invalido ou expirado.', 'erro')
         return redirect(url_for('login'))
 
@@ -159,20 +178,22 @@ def verificar_email(token):
     flash('Email confirmado! Já podes entrar.', 'sucesso')
     return redirect(url_for('login'))
 
+def _email_do_formulario():
+    """Chave do rate limit por destinatário (e não só por IP)."""
+    return 'reenvio:' + request.form.get('email', '').strip().lower()
+
 @app.route('/reenviar_verificacao', methods=['POST'])
 @limiter.limit("5 per minute")
+@limiter.limit("3 per hour", key_func=_email_do_formulario)
 def reenviar_verificacao():
     email = request.form.get('email', '').strip().lower()
     usuario = Usuario.query.filter_by(email=email).first()
 
     if usuario and not usuario.email_verificado:
-        usuario.token_verificacao = secrets.token_urlsafe(32)
-        db.session.commit()
         enviar_email_verificacao(usuario)
-        flash('Email de verificacao reenviado.', 'sucesso')
-    else:
-        flash('Nao foi possivel reenviar o email de verificacao.', 'erro')
 
+    # Mesma resposta quer a conta exista ou não (não revela quem está registado)
+    flash('Se existir uma conta por verificar com este email, enviámos um novo link.', 'sucesso')
     return render_template('verificar_email.html', email=email)
 
 @app.route('/login', methods=['GET', 'POST'])
