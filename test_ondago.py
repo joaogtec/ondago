@@ -1,5 +1,8 @@
+import io
+
 import pytest
 from datetime import datetime, timedelta
+from PIL import Image
 from sqlalchemy.pool import StaticPool
 
 import resend
@@ -301,6 +304,51 @@ def test_cancelar_reserva(client):
     r = client.post(f'/cancelar_reserva/{reserva_id}', follow_redirects=True)
     assert r.status_code == 200
     assert Reserva.query.count() == 0
+
+
+def _imagem(fmt, tamanho, modo='RGB'):
+    buf = io.BytesIO()
+    Image.new(modo, tamanho).save(buf, fmt)
+    buf.seek(0)
+    return buf
+
+
+def enviar_foto(client, conteudo, nome):
+    return client.post('/editar_perfil', data={'foto': (conteudo, nome)},
+                       content_type='multipart/form-data', follow_redirects=True)
+
+
+def test_upload_foto_valida(client, app, tmp_path):
+    """PNG valido e gravado como JPEG reduzido para no maximo 200x200."""
+    app.config['UPLOAD_FOLDER'] = str(tmp_path)
+    registar_e_verificar(client)
+    r = enviar_foto(client, _imagem('PNG', (800, 600), 'RGBA'), 'foto.png')
+    assert 'Foto actualizada' in r.data.decode('utf-8')
+
+    usuario = Usuario.query.filter_by(email='ana@teste.com').first()
+    assert usuario.foto_url == f'user_{usuario.id}.jpg'
+    with Image.open(tmp_path / usuario.foto_url) as img:
+        assert img.format == 'JPEG'
+        assert max(img.size) <= 200
+
+
+def test_upload_ficheiro_que_nao_e_imagem(client, app, tmp_path):
+    """Um ficheiro .jpg que nao e imagem e recusado sem erro 500."""
+    app.config['UPLOAD_FOLDER'] = str(tmp_path)
+    registar_e_verificar(client)
+    r = enviar_foto(client, io.BytesIO(b'isto nao e uma imagem'), 'foto.jpg')
+    assert r.status_code == 200
+    assert 'Imagem inválida' in r.data.decode('utf-8')
+    assert Usuario.query.filter_by(email='ana@teste.com').first().foto_url == ''
+
+
+def test_upload_imagem_gigante_recusada(client, app, tmp_path):
+    """Imagem com dimensoes enormes (decompression bomb) e recusada."""
+    app.config['UPLOAD_FOLDER'] = str(tmp_path)
+    registar_e_verificar(client)
+    r = enviar_foto(client, _imagem('PNG', (6000, 5000), '1'), 'bomba.png')
+    assert 'Imagem inválida' in r.data.decode('utf-8')
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_minha_conta_sem_login(client):

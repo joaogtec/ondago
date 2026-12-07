@@ -92,15 +92,23 @@ def enviar_email_verificacao(usuario):
                  '<p>O link é válido durante 24 horas.</p>')
     })
 
+FOTO_MAX_PIXELS = 25_000_000  # ~5000x5000; acima disto recusa (protecção contra decompression bomb)
+
 def salvar_foto(ficheiro, usuario_id):
-    ext = ficheiro.filename.rsplit('.', 1)[1].lower()
-    filename = f"user_{usuario_id}.{ext}"
+    """Grava a foto de perfil como JPEG 200x200 máx. Devolve o nome do ficheiro,
+    ou None se o ficheiro não for uma imagem válida ou for grande demais."""
+    filename = f"user_{usuario_id}.jpg"
     filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-    img = Image.open(ficheiro)
-    img = img.convert('RGB')
-    img.thumbnail((200, 200))
-    img.save(filepath, quality=85)
-    return filename
+    try:
+        with Image.open(ficheiro) as img:              # só lê o cabeçalho
+            if img.width * img.height > FOTO_MAX_PIXELS:
+                return None
+            img.draft('RGB', (400, 400))               # JPEG: descodifica já reduzido
+            img.thumbnail((200, 200))                  # reduz ANTES de converter (menos memória)
+            img.convert('RGB').save(filepath, 'JPEG', quality=85)
+        return filename
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -358,13 +366,26 @@ def editar_carona(carona_id):
 @app.route('/editar_perfil', methods=['POST'])
 @login_required
 def editar_perfil():
-    if 'foto' in request.files:
-        ficheiro = request.files['foto']
-        if ficheiro and allowed_file(ficheiro.filename):
-            filename = salvar_foto(ficheiro, current_user.id)
-            current_user.foto_url = filename
-            db.session.commit()
-            flash('Foto actualizada com sucesso!', 'sucesso')
+    ficheiro = request.files.get('foto')
+    if not ficheiro or not ficheiro.filename:
+        return redirect(url_for('minha_conta'))
+
+    filename = salvar_foto(ficheiro, current_user.id) if allowed_file(ficheiro.filename) else None
+    if not filename:
+        flash('Imagem inválida. Usa uma foto PNG, JPG ou WEBP até 5 MB.', 'erro')
+        return redirect(url_for('minha_conta'))
+
+    # Fotos antigas eram gravadas com a extensão original (user_<id>.png, ...)
+    antiga = current_user.foto_url
+    if antiga and antiga != filename and antiga == os.path.basename(antiga):
+        try:
+            os.remove(os.path.join(app.config['UPLOAD_FOLDER'], antiga))
+        except OSError:
+            pass
+
+    current_user.foto_url = filename
+    db.session.commit()
+    flash('Foto actualizada com sucesso!', 'sucesso')
     return redirect(url_for('minha_conta'))
 
 @app.route('/minha_conta')
