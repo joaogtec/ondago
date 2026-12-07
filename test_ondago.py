@@ -2,22 +2,24 @@ import pytest
 from datetime import datetime, timedelta
 from sqlalchemy.pool import StaticPool
 
-from app import app as flask_app, limiter, mail
+import resend
+
+from app import app as flask_app, limiter
 from models import db, Usuario, Carona, Reserva
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
 @pytest.fixture
-def app():
+def app(monkeypatch):
     """BD SQLite em memoria, isolada por teste.
     StaticPool garante que todas as ligacoes (pedidos HTTP, queries de
     asserts) partilham a mesma ligacao em memoria, em vez de cada uma
     abrir a sua propria BD vazia.
-    O rate limiter e o Flask-Mail sao inicializados uma unica vez quando
-    app.py e importado, por isso 'TESTING'/'MAIL_SUPPRESS_SEND' no
-    app.config (definidos depois desse momento) nao bastam — e preciso
-    desligar os respectivos objectos de extensao directamente."""
+    O rate limiter e inicializado uma unica vez quando app.py e importado,
+    por isso e preciso desliga-lo directamente no objecto. O envio de
+    emails pelo Resend e substituido por uma funcao falsa, para os testes
+    nao precisarem de API key nem enviarem emails reais."""
     flask_app.config.update({
         'TESTING': True,
         'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
@@ -27,10 +29,9 @@ def app():
         },
         'SQLALCHEMY_TRACK_MODIFICATIONS': False,
         'SECRET_KEY': 'test-key-pytest',
-        'MAIL_SUPPRESS_SEND': True,
     })
     limiter.enabled = False
-    flask_app.extensions['mail'].suppress = True
+    monkeypatch.setattr(resend.Emails, 'send', lambda params: {'id': 'teste'})
 
     with flask_app.app_context():
         db.create_all()

@@ -1,6 +1,6 @@
 """
 Inserts two test users + an expired carona with a reservation for rating system testing.
-Run from the project root: python seed_test.py
+Run from the project root: python seed_dados.py
 """
 from app import app
 from models import db, Usuario, Carona, Reserva
