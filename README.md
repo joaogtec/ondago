@@ -2,90 +2,110 @@
 
 **Plataforma de caronas para quem vive o mar.**
 
+🔗 **App online:** [ondago.onrender.com](https://ondago.onrender.com)
+
+> Alojado no plano gratuito do Render — se o servidor estiver a dormir, a primeira visita pode demorar uns 30 a 50 segundos a acordar.
+
 ---
 
 ## A história por trás do app
 
-Cresci no José Walter, em Fortaleza. Surfista desde jovem, sem carro, sem praia perto.
+Cresci no José Walter, em Fortaleza. Surfista desde jovem, sem carro e sem praia perto. Todo fim de semana era a mesma coisa: prancha debaixo do braço, autocarro lotado, sol na cabeça. Nunca deixei de surfar por causa disso, mas a dificuldade ficou guardada.
 
-Todo fim de semana era a mesma história: prancha debaixo do braço, ônibus lotado, sol na cabeça. Nunca desisti de surfar por causa disso — mas aquela dificuldade ficou guardada.
+Hoje vivo em Lagos, Portugal, onde sou instrutor de surf e estudante de Análise e Desenvolvimento de Sistemas (ADS). O problema mudou de continente, mas não desapareceu: continuo sem carro, os melhores spots ficam longe e as apps de transporte não aceitam prancha.
 
-Quando comecei a surfar, uma das coisas que mais admirava era a comunidade. Amizades verdadeiras, estímulos para melhorar, dicas de spots, histórias. O surf sempre teve uma essência diferente — um lugar de pertencimento onde você chegava estranho e saía com amigos.
+O OndaGo nasceu daí. Quem tem lugar no carro publica a viagem, e quem precisa de boleia reserva uma vaga. Mas a ideia nunca foi só o transporte. O que sempre me prendeu ao surf foi a comunidade: chegar sozinho a um spot e sair de lá com amigos. O OndaGo quer recuperar isso, para que no caminho para a água se conheça gente, se troquem dicas e se descubram ondas novas.
 
-Com o tempo, senti que a tecnologia foi afastando as pessoas dessa essência. Todo mundo no telefone, menos conversa no lineup.
-
-Hoje moro em Lagos, Portugal, dou aula de surf na Salty Wave e estou no primeiro semestre de ADS. Aqui o problema é outro: Uber não aceita prancha. A dificuldade mudou de continente mas não desapareceu.
-
-Foi aí que nasceu o OndaGo. Não pensei só na carona — pensei na vontade de recriar aquela comunidade. Um app onde você resolve o transporte e no caminho faz novas amizades, descobre novos spots, volta a sentir que o surf é mais do que um esporte. É um lugar de pertencimento.
-
-Um app que eu mesmo precisaria ter tido — em Fortaleza aos 18 anos e em Lagos hoje.
-
----
-
-## O que é o OndaGo
-
-O OndaGo conecta surfistas que precisam de carona com quem tem espaço no carro e vai para o mesmo spot.
-
-- 📋 Publica a tua barca com destino, data, hora e vagas
-- 🔍 Vê as barcas disponíveis no mural
-- ✅ Reserva uma vaga e cancela se precisares
-- ⭐ Avalia o motorista ou os passageiros após a carona
-- 👤 Perfil com foto, nível de surf e histórico de viagens
-- ⏱️ Caronas expiradas saem automaticamente do mural
+É o app que eu precisava de ter tido aos 18 anos em Fortaleza, e que continuo a precisar hoje em Lagos.
 
 ---
 
 ## Funcionalidades
 
-- Login e registo com password encriptada (Werkzeug)
-- Foto de perfil com upload e redimensionamento automático
-- Sistema de avaliações mútuas — motorista avalia passageiro e vice-versa
-- Cancelar reserva (enquanto a carona não expirou)
-- Editar barca (destino, data, hora, vagas, tipo de prancha)
-- Dark mode com preferência guardada no browser
-- Design mobile-first responsivo
-- Rate limiting contra ataques de força bruta (Flask-Limiter)
-- Variáveis de ambiente para dados sensíveis (.env)
+- **Registo e login com verificação de email.** A conta só fica ativa depois de clicar no link enviado por email (via Resend). As passwords são guardadas com hash.
+- **Mural de caronas ("barcas").** Lista as viagens disponíveis com destino, hora, vagas livres e tipo de prancha aceite. As viagens que já passaram saem do mural automaticamente.
+- **Publicar barca.** Com data e hora marcadas, ou com a opção **"saída imediata"** para quem está prestes a sair.
+- **Reservar e cancelar vaga.** O sistema impede reservas duplicadas, reservas na própria barca e reservas em barcas lotadas ou expiradas.
+- **Editar barca.** O motorista pode alterar destino, data, hora, vagas e tipo de prancha, mas não pode reduzir as vagas para menos do que as reservas já feitas.
+- **Perfil com foto.** A imagem é redimensionada automaticamente no upload com o Pillow. O perfil mostra também o nível de surf e o histórico de viagens.
+- **Avaliações mútuas.** Depois da viagem, o motorista avalia os passageiros e os passageiros avaliam o motorista. O perfil mostra a média das avaliações.
+- **Dark mode.** A preferência fica guardada no browser.
+- **Design mobile-first.** Pensado para ser usado no telemóvel, à beira da praia.
+- **Segurança.** Rate limiting nas rotas de login e registo (Flask-Limiter), segredos em variáveis de ambiente e verificação de segredos com o ggshield antes de cada commit.
+- **Testes automatizados** com pytest, que cobrem registo, verificação de email, login, criação de barcas, reservas e cancelamentos.
 
 ---
 
-## Tecnologias
+## Stack
 
-- **Python 3** — lógica e backend
-- **Flask** — servidor web
-- **SQLite + SQLAlchemy** — base de dados relacional
-- **Flask-Login** — gestão de sessões autenticadas
-- **Werkzeug** — hash seguro de passwords
-- **Pillow** — processamento de imagens de perfil
-- **Flask-Limiter** — rate limiting por IP
-- **python-dotenv** — variáveis de ambiente
-- **HTML/CSS** — interface
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Python 3.12 |
+| Framework web | Flask |
+| Base de dados | PostgreSQL (produção) com SQLAlchemy / Flask-SQLAlchemy |
+| Autenticação | Flask-Login + Werkzeug (hash de passwords) |
+| Email | Resend |
+| Imagens | Pillow |
+| Segurança | Flask-Limiter, python-dotenv |
+| Frontend | HTML e CSS com templates Jinja2 |
+| Servidor | Gunicorn |
+| Deploy | Render (web service + PostgreSQL gerido) |
+| Testes | pytest |
 
 ---
 
-## Como rodar localmente
+## Como correr localmente
+
+**Requisitos:** Python 3.12 e Git.
 
 ```bash
-# Clonar o repositório
+# 1. Clonar o repositório
 git clone https://github.com/joaogtec/ondago.git
 cd ondago
 
-# Criar ambiente virtual
+# 2. Criar e ativar o ambiente virtual
 python -m venv .venv
-.venv\Scripts\activate  # Windows
-source .venv/bin/activate  # Mac/Linux
+.venv\Scripts\activate        # Windows
+source .venv/bin/activate     # macOS / Linux
 
-# Instalar dependências
-pip install flask flask-sqlalchemy flask-login werkzeug pillow python-dotenv flask-limiter
+# 3. Instalar as dependências
+pip install -r requirements.txt
+```
 
-# Criar o ficheiro .env
-echo SECRET_KEY=coloca_aqui_uma_chave_aleatoria > .env
+O `requirements.txt` inclui todas as dependências do projeto:
 
-# Rodar o app
+```
+Flask · Flask-Login · Flask-Limiter · Flask-SQLAlchemy · SQLAlchemy · Werkzeug
+python-dotenv · pillow · resend · gunicorn · psycopg2-binary
+```
+
+**4. Criar um ficheiro `.env`** na raiz do projeto:
+
+```env
+SECRET_KEY=uma_chave_aleatoria_e_longa
+RESEND_API_KEY=a_tua_chave_do_resend
+# Opcional: sem DATABASE_URL, o app usa um ficheiro SQLite local (só para desenvolvimento)
+DATABASE_URL=postgresql://utilizador:password@localhost:5432/ondago
+```
+
+Para gerar uma `SECRET_KEY`: `python -c "import secrets; print(secrets.token_hex(32))"`
+
+**5. Iniciar o app**
+
+```bash
 python app.py
 ```
 
-Abre o browser em `http://127.0.0.1:5000`
+Abre [http://127.0.0.1:5000](http://127.0.0.1:5000) no browser. As tabelas são criadas automaticamente no primeiro arranque.
+
+### Correr os testes
+
+```bash
+pip install pytest
+pytest test_ondago.py
+```
+
+Os testes usam uma base de dados SQLite em memória, isolada em cada teste, por isso não mexem nos teus dados.
 
 ---
 
@@ -93,37 +113,43 @@ Abre o browser em `http://127.0.0.1:5000`
 
 ```
 ondago/
-├── app.py
-├── models.py
-├── .env
-├── static/uploads/
+├── app.py              # Rotas, autenticação, email, uploads
+├── models.py           # Modelos: Usuario, Carona, Reserva, Avaliacao
+├── test_ondago.py      # Testes automatizados (pytest)
+├── requirements.txt
+├── render.yaml         # Infraestrutura do Render (web service + PostgreSQL)
+├── static/uploads/     # Fotos de perfil
 └── templates/
-    ├── base.html
-    ├── index.html
+    ├── base.html       # Layout comum + dark mode
+    ├── index.html      # Mural de caronas
     ├── nova_carona.html
+    ├── editar_carona.html
     ├── reservar.html
+    ├── avaliar.html
+    ├── minha_conta.html
     ├── login.html
     ├── registro.html
-    ├── minha_conta.html
-    ├── avaliar.html
-    └── editar_carona.html
+    └── verificar_email.html
 ```
 
 ---
 
 ## Próximos passos
 
-- [ ] Notificações via WhatsApp
-- [ ] Deploy online
-- [ ] Expansão para outros desportos de natureza
-- [ ] Sistema de comunidade — spots favoritos, conquistas, perfis
+- [ ] Recuperação de password por email
+- [ ] Proteção CSRF em todos os formulários (Flask-WTF)
+- [ ] Migrações da base de dados com Flask-Migrate
+- [ ] Armazenamento das fotos de perfil na cloud (ex.: Cloudinary ou S3)
+- [ ] Motorista poder cancelar uma barca e avisar os passageiros
+- [ ] Notificações por WhatsApp quando uma vaga é reservada
+- [ ] Domínio próprio e envio de email com remetente verificado
+- [ ] Comunidade: spots favoritos, conquistas e perfis mais completos
+- [ ] Alargar a outros desportos de natureza (bodyboard, kitesurf, escalada)
 
 ---
 
-## Sobre o projeto
+## Sobre mim
 
-Desenvolvido por João Gabriel — instrutor de surf, estudante de ADS e empreendedor.
+Sou o **João Gabriel**: instrutor de surf, estudante de ADS e a pessoa que precisava deste app. O OndaGo começou como projeto paralelo à faculdade e tornou-se a forma como aprendo desenvolvimento web de ponta a ponta, desde a modelação da base de dados até ao deploy em produção.
 
-Começou como ideia de projeto em paralelo a faculdade e Virou algo maior.
-
-
+Se quiseres trocar ideias sobre o projeto, ou sobre ondas, estou disponível pelo [GitHub](https://github.com/joaogtec).
