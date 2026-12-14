@@ -140,6 +140,7 @@
     </div>
 
     <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% for pessoa in pessoas %}
         <div class="pessoa-card">
             <div class="pessoa-top">

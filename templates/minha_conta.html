@@ -222,6 +222,7 @@
                     {% endif %}
                 </div>
                 <form method="POST" action="/editar_perfil" enctype="multipart/form-data" id="form-foto">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="file" name="foto" id="input-foto" accept="image/*" style="display:none"
                            onchange="document.getElementById('form-foto').submit()">
                     <button type="button" class="avatar-upload-btn"
@@ -313,6 +314,7 @@
                 </div>
                {% if not r.carona.expirada %}
 <form method="POST" action="/cancelar_reserva/{{ r.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn-cancelar"
         onclick="return confirm('Tens a certeza que queres cancelar?')">
         ✕ Cancelar
@@ -343,6 +345,7 @@
         </p>
         <form method="POST" action="/apagar_conta"
               onsubmit="return confirm('Tens a certeza absoluta? Todos os teus dados serão eliminados.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="password" name="senha" placeholder="Confirma a tua senha para apagar" required
                    style="width:100%; padding:10px 14px; border:1px solid var(--red);
                           border-radius:8px; font-size:14px; font-family:inherit;

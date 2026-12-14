@@ -73,6 +73,7 @@
             Abre o email e clica no link para activares a tua conta.
         </p>
         <form method="POST" action="/reenviar_verificacao">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="email" value="{{ email }}">
             <button type="submit" class="btn-submit">Reenviar email de verificação</button>
         </form>

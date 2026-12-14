@@ -94,6 +94,9 @@
             white-space: nowrap;
         }
         .nav-link:hover { color: #ffffff; }
+        /* "Sair" é um botão (logout por POST) com o aspecto de link */
+        .form-logout { display: inline; margin: 0; }
+        button.nav-link { background: none; border: none; cursor: pointer; font-family: inherit; }
         .nav-link.active {
             color: #ffffff;
             border-bottom: 2px solid #15B8C8;
@@ -232,7 +235,10 @@
 
             {% if current_user.is_authenticated %}
                 <div class="nav-avatar" title="{{ current_user.nome }}">{{ current_user.nome.split()[0][0] }}{% if current_user.nome.split()|length > 1 %}{{ current_user.nome.split()[-1][0] }}{% endif %}</div>
-                <a href="/logout" class="nav-link">Sair</a>
+                <form method="POST" action="/logout" class="form-logout">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="nav-link">Sair</button>
+                </form>
             {% else %}
                 <a href="/login"
                    class="nav-link {% if request.endpoint == 'login' %}active{% endif %}">Entrar</a>

@@ -1,4 +1,5 @@
 import io
+import re
 
 import pytest
 from datetime import datetime, timedelta
@@ -36,6 +37,8 @@ def app(monkeypatch):
         },
         'SQLALCHEMY_TRACK_MODIFICATIONS': False,
         'SECRET_KEY': 'test-key-pytest',
+        # CSRF desligado nos testes normais; os testes de CSRF ligam-no
+        'WTF_CSRF_ENABLED': False,
     })
     limiter.enabled = False
     EMAILS_ENVIADOS.clear()
@@ -90,7 +93,7 @@ def fazer_login(client, email, senha):
 
 
 def logout(client):
-    client.get('/logout', follow_redirects=True)
+    client.post('/logout', follow_redirects=True)
 
 
 def criar_barca(client, origem='Lagos', destino='Cordoama',
@@ -468,3 +471,56 @@ def test_minha_conta_sem_login(client):
     r = client.get('/minha_conta', follow_redirects=False)
     assert r.status_code == 302
     assert '/login' in r.headers['Location']
+
+
+# ── CSRF ──────────────────────────────────────────────────────────────────────
+
+def _token_csrf(html):
+    m = re.search(r'name="csrf_token" value="([^"]+)"', html)
+    assert m, 'formulario sem campo csrf_token'
+    return m.group(1)
+
+
+def test_csrf_post_sem_token_recusado(client, app):
+    """Com CSRF ligado, um POST sem token mostra aviso amigavel e nao grava nada."""
+    registar_e_verificar(client)
+    app.config['WTF_CSRF_ENABLED'] = True
+
+    r = client.post('/nova', data={
+        'origem': 'Lagos', 'destino': 'Cordoama', 'data': amanha(),
+        'hora': '08:00', 'vagas': 3, 'prancha': 'Qualquer',
+    }, headers={'Referer': 'http://localhost/nova'}, follow_redirects=True)
+    assert r.status_code == 200
+    assert 'O formulário expirou ou é inválido' in r.get_data(as_text=True)
+    assert Carona.query.count() == 0
+
+
+def test_csrf_post_com_token_aceite(client, app):
+    """Com CSRF ligado, um POST com o token do formulario e aceite."""
+    registar_e_verificar(client)
+    app.config['WTF_CSRF_ENABLED'] = True
+
+    token = _token_csrf(client.get('/nova').get_data(as_text=True))
+    client.post('/nova', data={
+        'csrf_token': token, 'origem': 'Lagos', 'destino': 'Cordoama',
+        'data': amanha(), 'hora': '08:00', 'vagas': 3, 'prancha': 'Qualquer',
+    }, follow_redirects=True)
+    assert Carona.query.count() == 1
+
+
+def test_csrf_redirecionamento_externo_ignorado(client, app):
+    """Se o Referer for de outro site, o aviso de CSRF volta para a pagina inicial."""
+    registar_e_verificar(client)
+    app.config['WTF_CSRF_ENABLED'] = True
+
+    r = client.post('/nova', data={}, headers={'Referer': 'https://malicioso.example/x'})
+    assert r.status_code == 302
+    assert r.headers['Location'] == '/'
+
+
+def test_logout_por_get_nao_termina_sessao(client):
+    """/logout so aceita POST: um GET (ex.: <img src>) da 405 e a sessao continua."""
+    registar_e_verificar(client)
+    r = client.get('/logout')
+    assert r.status_code == 405
+    assert client.get('/minha_conta').status_code == 200

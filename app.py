@@ -2,12 +2,14 @@ from flask import Flask, render_template, request, redirect, url_for, flash, abo
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask_wtf.csrf import CSRFProtect, CSRFError
 import resend
 from models import db, Usuario, Carona, Reserva, Avaliacao
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 import os
 import secrets
+from urllib.parse import urlparse
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from werkzeug.utils import secure_filename
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -28,6 +30,11 @@ if not SECRET_KEY:
         raise RuntimeError('SECRET_KEY não definida. Configura-a nas variáveis de ambiente do Render.')
     SECRET_KEY = secrets.token_hex(32)  # só para desenvolvimento local (sessões perdem-se ao reiniciar)
 app.config['SECRET_KEY'] = SECRET_KEY
+
+# Proteção CSRF em todos os POST. O token vale enquanto durar a sessão
+# (sem prazo próprio), para não falhar em formulários deixados abertos.
+app.config['WTF_CSRF_TIME_LIMIT'] = None
+csrf = CSRFProtect(app)
 
 # URL pública fixa para links enviados por email (nunca derivada do pedido).
 # O Render define RENDER_EXTERNAL_URL automaticamente.
@@ -254,11 +261,20 @@ def login():
 
     return render_template('login.html')
 
-@app.route('/logout')
+@app.route('/logout', methods=['POST'])
 @login_required
 def logout():
     logout_user()
     return redirect(url_for('index'))
+
+@app.errorhandler(CSRFError)
+def erro_csrf(e):
+    flash('O formulário expirou ou é inválido. Tenta outra vez.', 'erro')
+    destino = request.referrer
+    # Só volta à página anterior se for do próprio site (evita redireccionamento aberto)
+    if not destino or urlparse(destino).netloc != request.host:
+        destino = url_for('index')
+    return redirect(destino)
 
 @app.route('/nova', methods=['GET', 'POST'])
 @login_required
