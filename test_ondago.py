@@ -9,7 +9,7 @@ import resend
 
 import app as app_module
 from app import app as flask_app, limiter
-from models import db, Usuario, Carona, Reserva
+from models import db, Usuario, Carona, Reserva, Avaliacao
 
 # Emails "enviados" durante o teste actual (o Resend e simulado no fixture)
 EMAILS_ENVIADOS = []
@@ -342,6 +342,61 @@ def test_cancelar_reserva(client):
     r = client.post(f'/cancelar_reserva/{reserva_id}', follow_redirects=True)
     assert r.status_code == 200
     assert Reserva.query.count() == 0
+
+
+# ── Campos numericos ──────────────────────────────────────────────────────────
+
+def test_criar_barca_vagas_invalidas(client):
+    """Vagas que nao sao numero ou fora de 1-8 mostram aviso, sem erro 500 nem gravar."""
+    registar_e_verificar(client)
+    for vagas in ['abc', '', '0', '9', '2.5']:
+        r = criar_barca(client, vagas=vagas)
+        assert r.status_code == 200, vagas
+        assert 'Numero de vagas invalido' in r.get_data(as_text=True), vagas
+    assert Carona.query.count() == 0
+
+
+def test_editar_barca_vagas_invalidas(client):
+    """Editar com vagas invalidas mostra aviso e nao altera a barca."""
+    registar_e_verificar(client)
+    criar_barca(client, vagas=3)
+    carona = Carona.query.first()
+    for vagas in ['abc', '0', '9']:
+        r = client.post(f'/editar_carona/{carona.id}', data={
+            'origem': 'Sagres', 'destino': 'Arrifana', 'data': amanha(),
+            'hora': '09:00', 'vagas': vagas, 'prancha': 'Qualquer',
+        }, follow_redirects=True)
+        assert r.status_code == 200, vagas
+        assert 'Numero de vagas invalido' in r.get_data(as_text=True), vagas
+    db.session.refresh(carona)
+    assert carona.vagas_totais == 3
+    assert carona.ponto_partida == 'Lagos'
+
+
+def test_avaliar_nota_invalida(client):
+    """Nota que nao e numero ou fora de 1-5 e recusada; uma nota valida e gravada."""
+    registar_e_verificar(client, nome='Motorista', email='motor@teste.com', senha='senha1234')
+    criar_barca(client)
+    logout(client)
+
+    registar_e_verificar(client, nome='Passageiro', email='pass@teste.com', senha='senha1234')
+    carona = Carona.query.first()
+    client.post(f'/reservar/{carona.id}', follow_redirects=True)
+    # So se avalia depois da carona: passa-a para ontem
+    carona.data = (datetime.now() - timedelta(days=1)).strftime('%d/%m/%Y')
+    db.session.commit()
+    motorista_id = carona.motorista_id
+
+    for nota in ['abc', '0', '6', 'nan', 'inf']:
+        r = client.post(f'/avaliar/{carona.id}', data={f'nota_{motorista_id}': nota},
+                        follow_redirects=True)
+        assert r.status_code == 200, nota
+        assert 'Nota invalida' in r.get_data(as_text=True), nota
+    assert Avaliacao.query.count() == 0
+
+    client.post(f'/avaliar/{carona.id}', data={f'nota_{motorista_id}': '4'},
+                follow_redirects=True)
+    assert Avaliacao.query.count() == 1
 
 
 def _imagem(fmt, tamanho, modo='RGB'):
