@@ -284,9 +284,12 @@ def nova_carona():
             data_formatada = dt.strftime("%d/%m/%Y")
             hora_formatada = hora_raw
 
-        vagas = int(request.form.get('vagas', 1))
-        if vagas < 1 or vagas > 8:
-            flash('Numero de vagas invalido.', 'erro')
+        try:
+            vagas = int(request.form.get('vagas', 1))
+        except (TypeError, ValueError):
+            vagas = None
+        if vagas is None or vagas < 1 or vagas > 8:
+            flash('Numero de vagas invalido. Escolhe um valor entre 1 e 8.', 'erro')
             return redirect(url_for('nova_carona'))
 
         carona = Carona(
@@ -370,7 +373,13 @@ def editar_carona(carona_id):
         return redirect(url_for('minha_conta'))
 
     if request.method == 'POST':
-        novas_vagas = int(request.form.get('vagas', 1))
+        try:
+            novas_vagas = int(request.form.get('vagas', 1))
+        except (TypeError, ValueError):
+            novas_vagas = None
+        if novas_vagas is None or novas_vagas < 1 or novas_vagas > 8:
+            flash('Numero de vagas invalido. Escolhe um valor entre 1 e 8.', 'erro')
+            return redirect(url_for('editar_carona', carona_id=carona_id))
 
         if novas_vagas < len(carona.reservas):
             flash(f'Ja tens {len(carona.reservas)} reservas. Nao podes reduzir abaixo disso.', 'erro')
@@ -473,8 +482,21 @@ def avaliar(carona_id):
             carona_id=carona_id
         ).first()
         if not ja_avaliou_post:
+            # Valida todas as notas antes de gravar qualquer avaliação
+            notas = {}
             for pessoa in pessoas_a_avaliar:
-                nota = max(1.0, min(5.0, float(request.form.get(f'nota_{pessoa.id}', 5))))
+                try:
+                    nota = float(request.form.get(f'nota_{pessoa.id}', 5))
+                except (TypeError, ValueError):
+                    nota = None
+                # "not (1 <= nota <= 5)" também rejeita nan e inf
+                if nota is None or not (1.0 <= nota <= 5.0):
+                    flash('Nota invalida. Escolhe um valor entre 1 e 5.', 'erro')
+                    return redirect(url_for('avaliar', carona_id=carona_id))
+                notas[pessoa.id] = nota
+
+            for pessoa in pessoas_a_avaliar:
+                nota = notas[pessoa.id]
                 comentario = request.form.get(f'comentario_{pessoa.id}', '').strip()[:300]
                 avaliacao = Avaliacao(
                     avaliador_id=current_user.id,
