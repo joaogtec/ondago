@@ -347,6 +347,91 @@ def test_cancelar_reserva(client):
     assert Reserva.query.count() == 0
 
 
+# ── Cancelar barca ────────────────────────────────────────────────────────────
+
+def _barca_com_passageiros(client, n=2):
+    """Motorista publica uma barca e n passageiros reservam. Fica sem sessao."""
+    registar_e_verificar(client, nome='Motorista', email='motor@teste.com')
+    criar_barca(client)
+    logout(client)
+    carona_id = Carona.query.first().id
+    for i in range(n):
+        registar_e_verificar(client, nome=f'Passageiro {i}', email=f'pass{i}@teste.com',
+                             telefone=f'91000010{i}')
+        client.post(f'/reservar/{carona_id}', follow_redirects=True)
+        logout(client)
+    EMAILS_ENVIADOS.clear()  # so interessam os emails do cancelamento
+    return carona_id
+
+
+def test_dono_cancela_barca(client):
+    """O dono cancela a sua barca: ela desaparece."""
+    registar_e_verificar(client)
+    criar_barca(client)
+    carona_id = Carona.query.first().id
+
+    r = client.post(f'/cancelar_carona/{carona_id}', follow_redirects=True)
+    assert r.status_code == 200
+    assert 'Barca cancelada' in r.get_data(as_text=True)
+    assert db.session.get(Carona, carona_id) is None
+
+
+def test_nao_dono_nao_cancela_barca(client):
+    """Quem nao e o dono nao consegue cancelar: barca e reservas ficam intactas."""
+    carona_id = _barca_com_passageiros(client, n=1)
+    registar_e_verificar(client, nome='Intruso', email='intruso@teste.com', telefone='910000200')
+
+    r = client.post(f'/cancelar_carona/{carona_id}', follow_redirects=True)
+    assert 'Nao tens permissao' in r.get_data(as_text=True)
+    assert db.session.get(Carona, carona_id) is not None
+    assert Reserva.query.count() == 1
+    assert not any('cancelada' in e['subject'] for e in EMAILS_ENVIADOS)
+
+
+def test_cancelar_barca_apaga_reservas(client):
+    """Cancelar a barca apaga tambem as reservas associadas."""
+    carona_id = _barca_com_passageiros(client, n=2)
+    assert Reserva.query.count() == 2
+    fazer_login(client, 'motor@teste.com', 'senha1234')
+
+    client.post(f'/cancelar_carona/{carona_id}', follow_redirects=True)
+    assert Reserva.query.count() == 0
+
+
+def test_cancelar_barca_avisa_passageiros(client):
+    """Cada passageiro recebe um email de cancelamento; o motorista nao."""
+    carona_id = _barca_com_passageiros(client, n=2)
+    fazer_login(client, 'motor@teste.com', 'senha1234')
+
+    r = client.post(f'/cancelar_carona/{carona_id}', follow_redirects=True)
+    assert 'Avisámos 2 passageiro(s)' in r.get_data(as_text=True)
+    destinatarios = sorted(e['to'] for e in EMAILS_ENVIADOS)
+    assert destinatarios == ['pass0@teste.com', 'pass1@teste.com']
+    assert all('Lagos → Cordoama' in e['html'] for e in EMAILS_ENVIADOS)
+
+
+def test_nao_cancela_barca_expirada(client):
+    """Uma barca ja realizada nao pode ser cancelada."""
+    registar_e_verificar(client)
+    criar_barca(client)
+    carona = Carona.query.first()
+    carona.data = (datetime.now() - timedelta(days=1)).strftime('%d/%m/%Y')
+    db.session.commit()
+
+    r = client.post(f'/cancelar_carona/{carona.id}', follow_redirects=True)
+    assert 'Nao podes cancelar uma barca ja realizada' in r.get_data(as_text=True)
+    assert db.session.get(Carona, carona.id) is not None
+
+
+def test_cancelar_barca_por_get_da_405(client):
+    """/cancelar_carona so aceita POST."""
+    registar_e_verificar(client)
+    criar_barca(client)
+    carona_id = Carona.query.first().id
+    assert client.get(f'/cancelar_carona/{carona_id}').status_code == 405
+    assert db.session.get(Carona, carona_id) is not None
+
+
 # ── Campos numericos ──────────────────────────────────────────────────────────
 
 def test_criar_barca_vagas_invalidas(client):

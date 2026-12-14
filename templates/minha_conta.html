@@ -165,6 +165,8 @@
         transition: background 0.15s;
     }
     .btn-cancelar:hover { background: var(--red-light); }
+    .acoes-barca { display: flex; gap: 8px; align-items: center; }
+    .acoes-barca form { margin: 0; }
 
     .empty {
         text-align: center;
@@ -275,7 +277,16 @@
                     {% endif %}
                 </div>
                 {% if not c.expirada %}
-    <a href="/editar_carona/{{ c.id }}" class="btn-editar">✏️ Editar</a>
+    <div class="acoes-barca">
+        <a href="/editar_carona/{{ c.id }}" class="btn-editar">✏️ Editar</a>
+        <form method="POST" action="/cancelar_carona/{{ c.id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-cancelar"
+                onclick="return confirm('Cancelar esta barca?{% if c.reservas %} {{ c.reservas|length }} pessoa(s) já reservaram e vão ser avisadas por email.{% endif %}')">
+                ✕ Cancelar barca
+            </button>
+        </form>
+    </div>
 {% elif c.id not in avaliacoes_feitas %}
     <a href="/avaliar/{{ c.id }}" class="btn-editar">⭐ Avaliar</a>
 {% else %}

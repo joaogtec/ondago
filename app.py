@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 import os
 import secrets
 from urllib.parse import urlparse
+from markupsafe import escape
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from werkzeug.utils import secure_filename
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -130,6 +131,26 @@ def enviar_email_verificacao(usuario):
         "html": (f'<p>Clica no link para activar a tua conta:</p><a href="{link}">Activar conta</a>'
                  '<p>O link é válido durante 24 horas.</p>')
     })
+
+def enviar_email_cancelamento(nome, email, viagem):
+    """Avisa um passageiro de que a barca foi cancelada. `viagem` é um dict com
+    id, origem, destino, data e hora (a barca já foi apagada quando isto corre).
+    Um erro do Resend não impede o cancelamento: fica só registado no log."""
+    resend.api_key = RESEND_API_KEY
+    # Origem e destino são texto do utilizador: escapar antes de pôr no HTML
+    rota = f'{escape(viagem["origem"])} → {escape(viagem["destino"])}'
+    try:
+        resend.Emails.send({
+            "from": "OndaGo <onboarding@resend.dev>",
+            "to": email,
+            "subject": "A tua barca foi cancelada - OndaGo",
+            "html": (f'<p>Olá {escape(nome)},</p>'
+                     f'<p>A barca <strong>{rota}</strong> de {escape(viagem["data"])} '
+                     f'às {escape(viagem["hora"])} foi cancelada pelo motorista.</p>'
+                     f'<p>Procura outra barca em <a href="{APP_BASE_URL}">OndaGo</a>.</p>')
+        })
+    except Exception:
+        app.logger.exception('Falha ao enviar aviso de cancelamento da carona %s', viagem['id'])
 
 FOTO_MAX_PIXELS = 25_000_000  # ~5000x5000; acima disto recusa (protecção contra decompression bomb)
 
@@ -424,6 +445,38 @@ def editar_carona(carona_id):
         return redirect(url_for('minha_conta'))
 
     return render_template('editar_carona.html', carona=carona)
+
+@app.route('/cancelar_carona/<int:carona_id>', methods=['POST'])
+@login_required
+def cancelar_carona(carona_id):
+    carona = Carona.query.get_or_404(carona_id)
+
+    if carona.motorista_id != current_user.id:
+        flash('Nao tens permissao para cancelar esta barca.', 'erro')
+        return redirect(url_for('minha_conta'))
+
+    # Barcas realizadas podem ter avaliações ligadas: não se apagam
+    if carona.expirada:
+        flash('Nao podes cancelar uma barca ja realizada.', 'erro')
+        return redirect(url_for('minha_conta'))
+
+    # Guardar quem avisar (e os dados da viagem) antes de apagar
+    passageiros = [(r.passageiro.nome, r.passageiro.email) for r in carona.reservas]
+    viagem = {'id': carona.id, 'origem': carona.ponto_partida, 'destino': carona.destino,
+              'data': carona.data, 'hora': carona.hora}
+
+    Reserva.query.filter_by(carona_id=carona.id).delete()
+    db.session.delete(carona)
+    db.session.commit()
+
+    for nome, email in passageiros:
+        enviar_email_cancelamento(nome, email, viagem)
+
+    if passageiros:
+        flash(f'Barca cancelada. Avisámos {len(passageiros)} passageiro(s) por email.', 'sucesso')
+    else:
+        flash('Barca cancelada.', 'sucesso')
+    return redirect(url_for('minha_conta'))
 
 @app.route('/editar_perfil', methods=['POST'])
 @login_required

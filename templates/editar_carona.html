@@ -76,6 +76,22 @@
         transition: opacity 0.15s;
     }
     .btn-submit:hover { opacity: 0.85; }
+
+    .form-cancelar-barca { margin-top: 16px; }
+    .btn-cancelar-barca {
+        width: 100%;
+        background: transparent;
+        color: var(--red);
+        padding: 12px;
+        border: 1px solid var(--red);
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+    .btn-cancelar-barca:hover { background: var(--red-light); }
 </style>
 {% endblock %}
 
@@ -135,5 +151,14 @@
             <button type="submit" class="btn-submit">Guardar alterações</button>
         </form>
     </div>
+
+    <!-- Formulário separado: não pode ficar dentro do formulário de edição -->
+    <form method="POST" action="/cancelar_carona/{{ carona.id }}" class="form-cancelar-barca">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-cancelar-barca"
+            onclick="return confirm('Cancelar esta barca?{% if carona.reservas %} {{ carona.reservas|length }} pessoa(s) já reservaram e vão ser avisadas por email.{% endif %}')">
+            ✕ Cancelar barca
+        </button>
+    </form>
 </div>
 {% endblock %}
