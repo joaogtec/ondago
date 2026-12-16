@@ -35,6 +35,11 @@ class Usuario(UserMixin, db.Model):
         result = db.session.query(func.avg(Avaliacao.nota)).filter_by(avaliado_id=self.id).scalar()
         return round(result, 1) if result else None
 
+    @property
+    def boleias_feitas(self):
+        """Barcas já realizadas como motorista (sinal de confiança no mural)."""
+        return sum(1 for c in self.caronas if c.expirada)
+
 class Carona(db.Model):
     __tablename__ = 'caronas'
     id            = db.Column(db.Integer, primary_key=True)
