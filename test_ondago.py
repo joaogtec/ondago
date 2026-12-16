@@ -1,10 +1,15 @@
 import io
+import os
 import re
+
+# A BD tem de ser escolhida ANTES de importar app.py: o Flask-SQLAlchemy cria a
+# ligacao no db.init_app(), e mudar a config depois ja nao tem efeito. Sem isto,
+# os testes corriam sobre instance/ondago.db e o drop_all() apagava a BD local.
+os.environ['DATABASE_URL'] = 'sqlite:///:memory:'
 
 import pytest
 from datetime import datetime, timedelta
 from PIL import Image
-from sqlalchemy.pool import StaticPool
 
 import resend
 
@@ -20,22 +25,16 @@ EMAILS_ENVIADOS = []
 
 @pytest.fixture
 def app(monkeypatch):
-    """BD SQLite em memoria, isolada por teste.
-    StaticPool garante que todas as ligacoes (pedidos HTTP, queries de
-    asserts) partilham a mesma ligacao em memoria, em vez de cada uma
-    abrir a sua propria BD vazia.
+    """BD SQLite em memoria (definida no topo do ficheiro), limpa por teste.
+    Para SQLite em memoria, o Flask-SQLAlchemy usa uma unica ligacao
+    partilhada (StaticPool), por isso pedidos HTTP e queries dos asserts
+    veem a mesma BD.
     O rate limiter e inicializado uma unica vez quando app.py e importado,
     por isso e preciso desliga-lo directamente no objecto. O envio de
     emails pelo Resend e substituido por uma funcao falsa, para os testes
     nao precisarem de API key nem enviarem emails reais."""
     flask_app.config.update({
         'TESTING': True,
-        'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
-        'SQLALCHEMY_ENGINE_OPTIONS': {
-            'poolclass': StaticPool,
-            'connect_args': {'check_same_thread': False},
-        },
-        'SQLALCHEMY_TRACK_MODIFICATIONS': False,
         'SECRET_KEY': 'test-key-pytest',
         # CSRF desligado nos testes normais; os testes de CSRF ligam-no
         'WTF_CSRF_ENABLED': False,
@@ -46,6 +45,8 @@ def app(monkeypatch):
                         lambda params: EMAILS_ENVIADOS.append(params) or {'id': 'teste'})
 
     with flask_app.app_context():
+        # Proteccao: nunca correr (nem fazer drop_all) sobre uma BD real
+        assert str(db.engine.url) == 'sqlite:///:memory:', db.engine.url
         db.create_all()
         yield flask_app
         db.session.remove()
