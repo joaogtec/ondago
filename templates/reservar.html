@@ -1,81 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Reservar Vaga - OndaGo{% endblock %}
+{% from "_macros.html" import motorista, avatar %}
+{% block title %}Reservar - OndaGo{% endblock %}
 
 {% block styles %}
 <style>
-    .container { max-width: 520px; margin: 40px auto 80px; padding: 0 16px; }
-
-    .flash-msg { padding: 12px 16px; border-radius: 10px; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
-    .flash-sucesso { background: var(--green-light); color: var(--green); }
-    .flash-erro    { background: var(--red-light);   color: var(--red); }
-
-    .info-card {
-        background: #1C2B35;
-        color: white;
-        border-radius: 16px;
-        padding: 22px 24px;
-        margin-bottom: 20px;
-    }
-    .info-card .rota { font-size: 22px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.3px; }
-    .info-card p { font-size: 14px; opacity: 0.8; margin-top: 5px; }
-    .badge-vagas {
-        display: inline-block;
-        background: rgba(21,184,200,0.2);
-        color: #15B8C8;
-        padding: 4px 12px;
-        border-radius: 10px;
-        font-size: 13px;
-        font-weight: 700;
-        margin-top: 12px;
-    }
-
-    .form-card {
-        background: var(--card);
-        border-radius: 16px;
-        padding: 24px;
-        border: 0.5px solid var(--border);
-        box-shadow: 0 2px 12px var(--shadow);
-        margin-bottom: 16px;
-    }
-    .form-card p { font-size: 14px; color: var(--text-muted); margin-bottom: 18px; }
-
-    .btn-submit {
-        width: 100%;
-        background: #1C2B35;
-        color: white;
-        padding: 13px;
-        border: none;
-        border-radius: 10px;
-        font-size: 15px;
-        font-weight: 700;
-        font-family: inherit;
-        cursor: pointer;
-        transition: opacity 0.15s;
-    }
-    .btn-submit:hover { opacity: 0.85; }
-
-    .passageiros-title {
-        font-size: 11px;
-        font-weight: 700;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 2px;
-        margin-bottom: 10px;
-    }
-    .passageiro-item {
-        background: var(--card);
-        border-radius: 8px;
-        padding: 10px 14px;
-        margin-bottom: 6px;
+    .contacto {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        padding: 12px 14px;
+        background: var(--accent-soft);
+        color: var(--accent-deep);
+        border-radius: var(--radius-btn);
         font-size: 14px;
-        color: var(--text);
-        border: 0.5px solid var(--border);
+        font-weight: 700;
     }
+    .contacto-oculto { background: var(--chip-bg); color: var(--muted); font-weight: 600; }
+    .estado { text-align: center; }
+    .estado p { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
+    .estado .estado-titulo { font-size: 16px; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+    .passageiro { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; font-weight: 600; }
+    .passageiro + .passageiro { border-top: 1px solid var(--line); }
+    .avatar-pequeno { width: 30px; height: 30px; font-size: 11px; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
+{% set e_dono = carona.motorista_id == current_user.id %}
+{% set ja_reservou = participa and not e_dono %}
+<div class="pagina">
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
@@ -83,33 +37,69 @@
         {% endfor %}
     {% endwith %}
 
-    <div class="info-card">
-        <div class="rota">{{ carona.ponto_partida }} → {{ carona.destino }}</div>
+    <div class="cartao">
+        <div class="barca-topo">
+            <h1 class="rota">{{ carona.ponto_partida }}<span class="seta">→</span>{{ carona.destino }}</h1>
+            {% if carona.saida_imediata and not carona.expirada %}<span class="selo-agora">A sair agora</span>{% endif %}
+        </div>
+
+        <div class="detalhes">
+            <span class="num">{{ carona.hora }}</span><span class="sep">·</span>
+            <span class="num">{{ carona.data }}</span><span class="sep">·</span>
+            <span class="chip">🏄 {{ carona.tipo_prancha }}</span><span class="sep">·</span>
+            <span class="num">{{ carona.vagas_disponiveis }} de {{ carona.vagas_totais }} vagas livres</span>
+        </div>
+
+        <div class="rodape">
+            {{ motorista(carona.motorista, nome_completo=participa) }}
+        </div>
+
+        {# Só quem participa (motorista ou passageiro com reserva) vê o contacto #}
         {% if participa %}
-        <p>🏄 {{ carona.motorista.nome }} &nbsp;|&nbsp; 📱 {{ carona.motorista.telefone }}</p>
+            <div class="contacto">📱 <span class="num">{{ carona.motorista.telefone }}</span></div>
         {% else %}
-        <p>🏄 {{ carona.motorista.nome.split()[0] }} &nbsp;|&nbsp; 📱 o contacto aparece depois de reservares</p>
+            <div class="contacto contacto-oculto">📱 O contacto do motorista aparece depois de reservares</div>
         {% endif %}
-        <p>📅 {{ carona.data }} às {{ carona.hora }}</p>
-        <p>🛹 Prancha: {{ carona.tipo_prancha }}</p>
-        <span class="badge-vagas">{{ carona.vagas_disponiveis }}/{{ carona.vagas_totais }} vagas disponíveis</span>
     </div>
 
-    <div class="form-card">
-        <p>A reservar como <strong>{{ current_user.nome }}</strong>.</p>
-        <form method="POST">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-submit">Confirmar reserva</button>
-        </form>
+    <div class="cartao estado">
+        {% if e_dono %}
+            <p class="estado-titulo">Esta barca é tua</p>
+            {% if not carona.expirada %}
+                <p>Podes alterar os detalhes ou cancelá-la.</p>
+                <a href="/editar_carona/{{ carona.id }}" class="btn btn-fantasma">✏️ Editar barca</a>
+            {% endif %}
+        {% elif ja_reservou %}
+            <p class="estado-titulo">Reserva confirmada ✓</p>
+            <p>Combina os detalhes com o motorista pelo contacto acima.</p>
+        {% elif carona.expirada %}
+            <p class="estado-titulo">Barca realizada</p>
+            <p>Esta viagem já aconteceu.</p>
+        {% elif carona.lotado %}
+            <p>Já não há vagas nesta barca.</p>
+            <span class="btn btn-fantasma btn-bloco">Cheia</span>
+        {% else %}
+            <p>A reservar como <strong>{{ current_user.nome }}</strong>.</p>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primario btn-bloco">Confirmar reserva</button>
+            </form>
+        {% endif %}
     </div>
 
     {% if carona.reservas %}
-    <p class="passageiros-title">Já confirmados ({{ carona.reservas|length }})</p>
-    {% if participa %}
-    {% for r in carona.reservas %}
-    <div class="passageiro-item">👤 {{ r.passageiro.nome }}</div>
-    {% endfor %}
-    {% endif %}
+        <h2 class="titulo-secao">Já confirmados ({{ carona.reservas|length }})</h2>
+        {# Nomes dos passageiros: só para quem participa #}
+        {% if participa %}
+            <div class="cartao">
+                {% for r in carona.reservas %}
+                    <div class="passageiro">
+                        {{ avatar(r.passageiro, 'avatar avatar-pequeno') }}
+                        {{ r.passageiro.nome }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
     {% endif %}
 
 </div>

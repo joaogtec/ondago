@@ -1,210 +1,63 @@
 {% extends "base.html" %}
-{% block title %}Minha Conta - OndaGo{% endblock %}
+{% from "_macros.html" import avatar %}
+{% block title %}A minha conta - OndaGo{% endblock %}
 
 {% block styles %}
 <style>
-    .container { max-width: 600px; margin: 24px auto 100px; padding: 0 16px; }
-
-    .flash-msg { padding: 12px 16px; border-radius: 10px; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
-    .flash-sucesso { background: var(--green-light); color: var(--green); }
-    .flash-erro    { background: var(--red-light);   color: var(--red); }
-
-    .section-title {
-        font-size: 11px;
-        font-weight: 700;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 2px;
-        margin-bottom: 14px;
-    }
-
-    /* ── PERFIL CARD ── */
-    .perfil-card {
-        background: var(--card);
-        border-radius: 12px;
-        padding: 20px;
-        margin-bottom: 24px;
-        border: 0.5px solid var(--border);
-        box-shadow: 0 1px 4px var(--shadow);
-    }
-    .perfil-top {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 16px;
-    }
+    /* ── PERFIL ── */
+    .perfil-topo { display: flex; align-items: center; gap: 16px; }
     .avatar-wrapper { position: relative; flex-shrink: 0; }
-    .avatar {
-        width: 72px;
-        height: 72px;
-        border-radius: 50%;
-        border: 2px solid var(--border);
-        background: var(--bg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 28px;
-        overflow: hidden;
-    }
-    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-grande { width: 72px; height: 72px; font-size: 22px; }
     .avatar-upload-btn {
         position: absolute;
-        bottom: 0; right: 0;
-        background: #D85A30;
-        color: white;
-        border: none;
+        right: -2px;
+        bottom: -2px;
+        width: 28px;
+        height: 28px;
         border-radius: 50%;
-        width: 24px;
-        height: 24px;
-        font-size: 11px;
+        border: 2px solid var(--surface);
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 12px;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
     }
-    .perfil-info h2 { font-size: 18px; font-weight: 800; margin-bottom: 3px; }
-    .perfil-info p  { color: var(--text-muted); font-size: 13px; font-weight: 600; margin-top: 2px; }
+    .perfil-info { min-width: 0; }
+    .perfil-info .titulo-pagina { overflow-wrap: anywhere; }
+    .perfil-dados { font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.7; overflow-wrap: anywhere; }
 
-    .perfil-stats {
+    .stats {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
-        padding-top: 14px;
-        border-top: 0.5px solid var(--border);
-    }
-    .stat {
+        grid-template-columns: repeat(4, 1fr);
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
         text-align: center;
-        padding: 10px 8px;
-        background: var(--bg);
-        border-radius: 10px;
     }
-    .stat-valor { font-size: 20px; font-weight: 800; color: var(--text); }
-    .stat-label { font-size: 10px; color: var(--text-muted); font-weight: 700; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-valor { font-size: 18px; font-weight: 800; }
+    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 2px; }
 
-    /* ── BARCA CARD ── */
-    .barca-card {
-        background: var(--card);
-        border-radius: 12px;
-        padding: 16px 18px;
-        margin-bottom: 8px;
-        border: 0.5px solid var(--border);
-        box-shadow: 0 1px 4px var(--shadow);
-    }
-    .card-route {
-        font-size: 17px;
-        font-weight: 800;
-        color: var(--text);
-        letter-spacing: -0.2px;
-        margin-bottom: 4px;
-    }
-    .route-arrow { color: var(--text-muted); font-weight: 400; margin: 0 5px; }
-    .card-meta {
-        font-size: 12px;
-        color: var(--text-muted);
-        margin-bottom: 10px;
-    }
-    .meta-sep { margin: 0 4px; opacity: 0.45; }
+    .detalhes { margin-bottom: 14px; }
+    .rodape .acoes { margin-left: auto; }
 
-    .card-bottom {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-    .card-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    /* ── ZONA DE PERIGO ── */
+    .zona-perigo { border-color: var(--danger); margin-top: 32px; }
+    .zona-perigo .titulo-secao { color: var(--danger); margin-top: 0; }
+    .zona-perigo p { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 12px; }
+    .zona-perigo .campo input { border-color: var(--danger); }
+    .zona-perigo .campo input:focus { box-shadow: 0 0 0 3px var(--danger-soft); }
 
-    .tag-prancha {
-        font-size: 11px; font-weight: 700;
-        color: #097CBA; background: #EBF6FF;
-        padding: 3px 9px; border-radius: 6px;
+    @media (max-width: 420px) {
+        .stats { grid-template-columns: repeat(2, 1fr); row-gap: 12px; }
     }
-    [data-theme="dark"] .tag-prancha { background: #0a2233; }
-
-    .badge-vagas {
-        font-size: 11px; font-weight: 700;
-        color: #0F6E56; background: #E8F4F0;
-        padding: 3px 9px; border-radius: 8px;
-    }
-    [data-theme="dark"] .badge-vagas { background: #0d2b22; }
-
-    .badge-lotada {
-        font-size: 11px; font-weight: 700;
-        color: var(--red); background: var(--red-light);
-        padding: 3px 9px; border-radius: 8px;
-    }
-    .badge-realizada {
-        font-size: 11px; font-weight: 700;
-        color: var(--text-muted); background: var(--bg);
-        padding: 3px 9px; border-radius: 8px;
-    }
-
-    .btn-editar {
-        background: var(--text);
-        color: white;
-        padding: 7px 14px;
-        border-radius: 8px;
-        text-decoration: none;
-        font-weight: 700;
-        font-size: 12px;
-        transition: opacity 0.15s;
-    }
-    .btn-editar:hover { opacity: 0.78; }
-    [data-theme="dark"] .btn-editar { background: #e6edf3; color: #0d1117; }
-
-    .btn-cancelar {
-        background: transparent;
-        color: var(--red);
-        padding: 7px 14px;
-        border-radius: 8px;
-        border: 1px solid var(--red);
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-        transition: background 0.15s;
-    }
-    .btn-cancelar:hover { background: var(--red-light); }
-    .acoes-barca { display: flex; gap: 8px; align-items: center; }
-    .acoes-barca form { margin: 0; }
-
-    .empty {
-        text-align: center;
-        padding: 32px 24px;
-        color: var(--text-muted);
-        font-size: 14px;
-        background: var(--card);
-        border-radius: 12px;
-        border: 0.5px solid var(--border);
-        margin-bottom: 8px;
-    }
-    .empty a { color: var(--hero, #2E6B8A); font-weight: 700; text-decoration: none; }
-
-    /* FAB igual ao mural */
-    .fab {
-        position: fixed;
-        bottom: 24px; right: 24px;
-        width: 56px; height: 56px;
-        background: #D85A30;
-        color: white;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 30px;
-        font-weight: 300;
-        text-decoration: none;
-        box-shadow: 0 4px 16px rgba(216,90,48,0.45);
-        z-index: 99;
-        transition: transform 0.15s, box-shadow 0.15s;
-    }
-    .fab:hover { transform: scale(1.08); }
-    .fab:active { transform: scale(0.95); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
+{% set media = current_user.media_avaliacao %}
+<div class="pagina">
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
@@ -213,164 +66,159 @@
     {% endwith %}
 
     <!-- PERFIL -->
-    <div class="perfil-card">
-        <div class="perfil-top">
+    <div class="cartao">
+        <div class="perfil-topo">
             <div class="avatar-wrapper">
-                <div class="avatar">
-                    {% if current_user.foto_url %}
-                        <img src="{{ url_for('static', filename='uploads/' + current_user.foto_url) }}" alt="Foto">
-                    {% else %}
-                        🏄
-                    {% endif %}
-                </div>
+                {{ avatar(current_user, 'avatar avatar-grande') }}
                 <form method="POST" action="/editar_perfil" enctype="multipart/form-data" id="form-foto">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="file" name="foto" id="input-foto" accept="image/*" style="display:none"
                            onchange="document.getElementById('form-foto').submit()">
-                    <button type="button" class="avatar-upload-btn"
+                    <button type="button" class="avatar-upload-btn" title="Mudar foto"
                             onclick="document.getElementById('input-foto').click()">✏️</button>
                 </form>
             </div>
             <div class="perfil-info">
-                <h2>{{ current_user.nome }}</h2>
-                <p>✉️ {{ current_user.email }}</p>
-                <p>📱 {{ current_user.telefone }}</p>
-                <p>🌊 {{ current_user.nivel }}</p>
+                <h1 class="titulo-pagina">{{ current_user.nome }}</h1>
+                <div class="perfil-dados">
+                    {{ current_user.email }}<br>
+                    <span class="num">{{ current_user.telefone }}</span> · {{ current_user.nivel }}
+                </div>
             </div>
         </div>
-        <div class="perfil-stats">
-            <div class="stat">
-                <div class="stat-valor">{{ caronas|length }}</div>
+        <div class="stats">
+            <div>
+                <div class="stat-valor num">{{ caronas|length }}</div>
                 <div class="stat-label">Barcas</div>
             </div>
-            <div class="stat">
-                <div class="stat-valor">{{ reservas|length }}</div>
-                <div class="stat-label">Viagens</div>
+            <div>
+                <div class="stat-valor num">{{ reservas|length }}</div>
+                <div class="stat-label">Reservas</div>
             </div>
-            <div class="stat">
-                <div class="stat-valor">🆕</div>
+            <div>
+                <div class="stat-valor num">{{ current_user.boleias_feitas }}</div>
+                <div class="stat-label">Boleias</div>
+            </div>
+            <div>
+                <div class="stat-valor">
+                    {% if media %}<span class="estrela num">★ {{ media }}</span>{% else %}<span class="chip-novo">Novo</span>{% endif %}
+                </div>
                 <div class="stat-label">Avaliação</div>
             </div>
         </div>
     </div>
 
     <!-- AS MINHAS BARCAS -->
-    <p class="section-title">As minhas barcas</p>
+    <h2 class="titulo-secao">As minhas barcas</h2>
     {% if caronas %}
         {% for c in caronas %}
-        <div class="barca-card">
-            <div class="card-route">
-                {{ c.ponto_partida }}<span class="route-arrow">→</span>{{ c.destino }}
+        <div class="cartao">
+            <div class="barca-topo">
+                <div class="rota">{{ c.ponto_partida }}<span class="seta">→</span>{{ c.destino }}</div>
+                {% if c.saida_imediata and not c.expirada %}<span class="selo-agora">A sair agora</span>{% endif %}
             </div>
-            <div class="card-meta">
-                📅 {{ c.data }}<span class="meta-sep">·</span>🕐 {{ c.hora }}<span class="meta-sep">·</span>{{ c.vagas_totais - c.vagas_disponiveis }}/{{ c.vagas_totais }} passageiros
+            <div class="detalhes">
+                <span class="num">{{ c.hora }}</span><span class="sep">·</span>
+                <span class="num">{{ c.data }}</span><span class="sep">·</span>
+                <span class="chip">🏄 {{ c.tipo_prancha }}</span><span class="sep">·</span>
+                <span class="num">{{ c.vagas_totais - c.vagas_disponiveis }}/{{ c.vagas_totais }} passageiros</span>
             </div>
-            <div class="card-bottom">
-                <div class="card-tags">
-                    <span class="tag-prancha">🏄 {{ c.tipo_prancha }}</span>
-                    {% if c.expirada %}
-                        <span class="badge-realizada">Realizada</span>
-                    {% elif c.lotado %}
-                        <span class="badge-lotada">Lotada</span>
-                    {% else %}
-                        <span class="badge-vagas">{{ c.vagas_disponiveis }} vagas</span>
-                    {% endif %}
-                </div>
+            <div class="rodape">
+                {% if c.expirada %}
+                    <span class="chip">Realizada</span>
+                {% elif c.lotado %}
+                    <span class="chip chip-ok">Cheia</span>
+                {% else %}
+                    <span class="chip chip-ok num">{{ c.vagas_disponiveis }} {{ 'vaga' if c.vagas_disponiveis == 1 else 'vagas' }}</span>
+                {% endif %}
+
                 {% if not c.expirada %}
-    <div class="acoes-barca">
-        <a href="/editar_carona/{{ c.id }}" class="btn-editar">✏️ Editar</a>
-        <form method="POST" action="/cancelar_carona/{{ c.id }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-cancelar"
-                onclick="return confirm('Cancelar esta barca?{% if c.reservas %} {{ c.reservas|length }} pessoa(s) já reservaram e vão ser avisadas por email.{% endif %}')">
-                ✕ Cancelar barca
-            </button>
-        </form>
-    </div>
-{% elif c.id not in avaliacoes_feitas %}
-    <a href="/avaliar/{{ c.id }}" class="btn-editar">⭐ Avaliar</a>
-{% else %}
-    <span class="badge-realizada">Avaliada ✓</span>
-{% endif %}
-                    
-                
+                    <div class="acoes">
+                        <a href="/editar_carona/{{ c.id }}" class="btn btn-fantasma btn-pequeno">✏️ Editar</a>
+                        <form method="POST" action="/cancelar_carona/{{ c.id }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-contorno-perigo btn-pequeno"
+                                onclick="return confirm('Cancelar esta barca?{% if c.reservas %} {{ c.reservas|length }} pessoa(s) já reservaram e vão ser avisadas por email.{% endif %}')">
+                                ✕ Cancelar barca
+                            </button>
+                        </form>
+                    </div>
+                {% elif c.id not in avaliacoes_feitas %}
+                    <a href="/avaliar/{{ c.id }}" class="btn btn-fantasma btn-pequeno">⭐ Avaliar</a>
+                {% else %}
+                    <span class="chip">Avaliada ✓</span>
+                {% endif %}
             </div>
         </div>
         {% endfor %}
     {% else %}
-        <div class="empty">
-            Ainda não publicaste nenhuma barca.<br><br>
-            <a href="/nova">+ Publicar a primeira barca</a>
+        <div class="cartao cartao-vazio">
+            <p>Ainda não publicaste nenhuma barca.</p>
+            <a href="/nova" class="btn btn-primario">+ Publicar a primeira barca</a>
         </div>
     {% endif %}
 
     <!-- AS MINHAS RESERVAS -->
-    <p class="section-title" style="margin-top: 24px;">As minhas reservas</p>
+    <h2 class="titulo-secao">As minhas reservas</h2>
     {% if reservas %}
         {% for r in reservas %}
-        <div class="barca-card">
-            <div class="card-route">
-                {{ r.carona.ponto_partida }}<span class="route-arrow">→</span>{{ r.carona.destino }}
+        <div class="cartao">
+            <div class="barca-topo">
+                <div class="rota">{{ r.carona.ponto_partida }}<span class="seta">→</span>{{ r.carona.destino }}</div>
+                {% if r.carona.saida_imediata and not r.carona.expirada %}<span class="selo-agora">A sair agora</span>{% endif %}
             </div>
-            <div class="card-meta">
-                📅 {{ r.carona.data }}<span class="meta-sep">·</span>🕐 {{ r.carona.hora }}<span class="meta-sep">·</span>🏄 {{ r.carona.motorista.nome.split()[0] }}
+            <div class="detalhes">
+                <span class="num">{{ r.carona.hora }}</span><span class="sep">·</span>
+                <span class="num">{{ r.carona.data }}</span><span class="sep">·</span>
+                <span>🏄 {{ r.carona.motorista.nome.split()[0] }}</span>
             </div>
-            <div class="card-bottom">
-                <div class="card-tags">
-                    {% if r.carona.expirada %}
-                        <span class="badge-realizada">Realizada</span>
-                    {% else %}
-                        <span class="badge-vagas">Confirmada</span>
-                    {% endif %}
-                </div>
-               {% if not r.carona.expirada %}
-<form method="POST" action="/cancelar_reserva/{{ r.id }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn-cancelar"
-        onclick="return confirm('Tens a certeza que queres cancelar?')">
-        ✕ Cancelar
-    </button>
-</form>
-{% elif r.carona.id not in avaliacoes_feitas %}
-    <a href="/avaliar/{{ r.carona.id }}" class="btn-editar">⭐ Avaliar</a>
-{% else %}
-    <span class="badge-realizada">Avaliada ✓</span>
-{% endif %}
+            <div class="rodape">
+                {% if r.carona.expirada %}
+                    <span class="chip">Realizada</span>
+                {% else %}
+                    <span class="chip chip-ok">Confirmada</span>
+                {% endif %}
+
+                {% if not r.carona.expirada %}
+                    <div class="acoes">
+                        <a href="/reservar/{{ r.carona.id }}" class="btn btn-fantasma btn-pequeno">Ver contacto</a>
+                        <form method="POST" action="/cancelar_reserva/{{ r.id }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-contorno-perigo btn-pequeno"
+                                onclick="return confirm('Tens a certeza que queres cancelar?')">
+                                ✕ Cancelar
+                            </button>
+                        </form>
+                    </div>
+                {% elif r.carona.id not in avaliacoes_feitas %}
+                    <a href="/avaliar/{{ r.carona.id }}" class="btn btn-fantasma btn-pequeno">⭐ Avaliar</a>
+                {% else %}
+                    <span class="chip">Avaliada ✓</span>
+                {% endif %}
             </div>
         </div>
         {% endfor %}
     {% else %}
-        <div class="empty">
-            Ainda não tens reservas.<br><br>
-            <a href="/">Ver barcas disponíveis</a>
+        <div class="cartao cartao-vazio">
+            <p>Ainda não tens reservas.</p>
+            <a href="/" class="btn btn-fantasma">Ver barcas disponíveis</a>
         </div>
     {% endif %}
 
-</div>
-
-    <!-- APAGAR CONTA -->
-    <p class="section-title" style="margin-top: 32px; color: var(--red);">Zona de perigo</p>
-    <div class="barca-card" style="border-color: var(--red);">
-        <p style="font-size:14px; font-weight:600; color:var(--text); margin-bottom:12px;">
-            Apagar conta permanentemente. Esta acção não pode ser desfeita.
-        </p>
+    <!-- ZONA DE PERIGO (no passo 4 passa para a página de Definições) -->
+    <div class="cartao zona-perigo">
+        <h2 class="titulo-secao">Zona de perigo</h2>
+        <p>Apagar a conta permanentemente. Esta ação não pode ser desfeita.</p>
         <form method="POST" action="/apagar_conta"
               onsubmit="return confirm('Tens a certeza absoluta? Todos os teus dados serão eliminados.')">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="password" name="senha" placeholder="Confirma a tua senha para apagar" required
-                   style="width:100%; padding:10px 14px; border:1px solid var(--red);
-                          border-radius:8px; font-size:14px; font-family:inherit;
-                          background:var(--bg); color:var(--text); outline:none; margin-bottom:10px;">
-            <button type="submit"
-                    style="background:var(--red); color:white; padding:9px 18px;
-                           border:none; border-radius:8px; font-size:13px; font-weight:700;
-                           font-family:inherit; cursor:pointer;">
-                Apagar conta
-            </button>
+            <div class="campo">
+                <label for="senha-apagar">Confirma a tua senha</label>
+                <input type="password" name="senha" id="senha-apagar" required>
+            </div>
+            <button type="submit" class="btn btn-perigo">Apagar conta</button>
         </form>
     </div>
 
 </div>
-
-<a href="/nova" class="fab" title="Publicar barca">+</a>
 {% endblock %}

@@ -1,196 +1,27 @@
 {% extends "base.html" %}
+{% from "_macros.html" import motorista %}
 {% block title %}OndaGo{% endblock %}
 
 {% block styles %}
 <style>
-    .container { max-width: 600px; margin: 0 auto; padding: 24px 16px 40px; }
-
-    /* ── CABEÇALHO ── */
     .mural-head { margin-bottom: 24px; }
-    .mural-head h1 {
-        font-size: 24px;
-        font-weight: 800;
-        letter-spacing: -0.5px;
-        margin-bottom: 4px;
-    }
-    .mural-head p { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 16px; }
-
-    /* ── BOTÕES ── */
-    .btn-primario {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        background: var(--accent);
-        color: #ffffff;
-        padding: 11px 18px;
-        border-radius: var(--radius-btn);
-        text-decoration: none;
-        font-weight: 700;
-        font-size: 14px;
-        white-space: nowrap;
-        border: none;
-        transition: background 0.15s;
-    }
-    .btn-primario:hover { background: var(--accent-deep); }
-    [data-theme="dark"] .btn-primario { color: #0b1a1e; }
-    .btn-fantasma {
-        display: inline-flex;
-        background: var(--accent-soft);
-        color: var(--accent-deep);
-        padding: 11px 18px;
-        border-radius: var(--radius-btn);
-        font-weight: 700;
-        font-size: 14px;
-        white-space: nowrap;
-        cursor: default;
-    }
-
-    /* ── MENSAGENS ── */
-    .flash-msg { padding: 12px 16px; border-radius: 14px; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
-    .flash-sucesso { background: var(--accent-soft); color: var(--accent-deep); }
-    .flash-erro    { background: var(--danger-soft); color: var(--danger); }
-
-    .section-title { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
-
-    /* ── CARTÃO DE BARCA ── */
-    .barca-card {
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-card);
-        box-shadow: 0 2px 10px var(--shadow);
-        padding: 18px;
-        margin-bottom: 12px;
-        cursor: pointer;
-        transition: box-shadow 0.2s, transform 0.15s;
-    }
-    .barca-card:hover { box-shadow: 0 6px 22px var(--shadow); transform: translateY(-1px); }
-
-    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-    .card-route {
-        font-size: 18px;
-        font-weight: 800;
-        letter-spacing: -0.3px;
-        line-height: 1.3;
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
-    .route-arrow { color: var(--accent); margin: 0 6px; }
-
-    .selo-agora {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: var(--sun-soft);
-        color: var(--sun-ink);
-        font-size: 12px;
-        font-weight: 700;
-        padding: 4px 10px;
-        border-radius: var(--radius-pill);
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-    .selo-agora::before {
-        content: '';
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--sun);
-    }
-
-    .card-meta {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px 8px;
-        margin: 8px 0 16px;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--muted);
-    }
-    .meta-sep { opacity: 0.5; }
-    .chip {
-        background: var(--chip-bg);
-        color: var(--muted);
-        font-size: 12px;
-        font-weight: 600;
-        padding: 3px 10px;
-        border-radius: var(--radius-pill);
-    }
-
-    .card-bottom {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding-top: 14px;
-        border-top: 1px solid var(--line);
-    }
-    .motorista { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .avatar {
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        background: var(--accent-soft);
-        color: var(--accent-deep);
-        font-size: 13px;
-        font-weight: 800;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        overflow: hidden;
-    }
-    .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .motorista-nome { font-size: 14px; font-weight: 700; }
-    .motorista-sinais {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted);
-    }
-    .estrela { color: var(--sun-ink); font-weight: 700; }
-    .chip-novo {
-        background: var(--accent-soft);
-        color: var(--accent-deep);
-        font-size: 11px;
-        font-weight: 700;
-        padding: 1px 8px;
-        border-radius: var(--radius-pill);
-    }
-
-    /* ── VAZIO ── */
-    .empty {
-        text-align: center;
-        padding: 40px 24px;
-        color: var(--muted);
-        font-size: 15px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-card);
-    }
-    .empty p { margin-bottom: 16px; }
+    .mural-head .titulo-pagina { font-size: 24px; }
+    .barca-clicavel { cursor: pointer; transition: box-shadow 0.2s, transform 0.15s; }
+    .barca-clicavel:hover { box-shadow: 0 6px 22px var(--shadow); transform: translateY(-1px); }
 
     @media (max-width: 480px) {
-        .mural-head .btn-primario { width: 100%; }
-        .card-route { font-size: 17px; }
+        .mural-head .btn { width: 100%; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
+<div class="pagina">
 
     <div class="mural-head">
-        <h1>Caronas para a queda 🤙</h1>
-        <p>Encontra uma barca, oferece boleia, vai surfar.</p>
-        {% if current_user.is_authenticated %}
-            <a href="/nova" class="btn-primario">+ Oferecer boleia</a>
-        {% else %}
-            <a href="/registro" class="btn-primario">+ Oferecer boleia</a>
-        {% endif %}
+        <h1 class="titulo-pagina">Caronas para a queda 🤙</h1>
+        <p class="subtitulo">Encontra uma barca, oferece boleia, vai surfar.</p>
+        <a href="{{ '/nova' if current_user.is_authenticated else '/registro' }}" class="btn btn-primario">+ Oferecer boleia</a>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -199,33 +30,23 @@
         {% endfor %}
     {% endwith %}
 
-    <h2 class="section-title">Barcas disponíveis</h2>
+    <h2 class="titulo-secao">Barcas disponíveis</h2>
 
     {% if caronas %}
         {% for c in caronas %}
-        {% set m = c.motorista %}
-        {% set media = m.media_avaliacao %}
-        {% set boleias = m.boleias_feitas %}
-        <div class="barca-card" onclick="location.href='/reservar/{{ c.id }}'">
+        <div class="cartao barca-clicavel" onclick="location.href='/reservar/{{ c.id }}'">
 
-            <div class="card-top">
-                <div class="card-route">
-                    {{ c.ponto_partida }}<span class="route-arrow">→</span>{{ c.destino }}
-                </div>
-                {% if c.saida_imediata %}
-                    <span class="selo-agora">A sair agora</span>
-                {% endif %}
+            <div class="barca-topo">
+                <div class="rota">{{ c.ponto_partida }}<span class="seta">→</span>{{ c.destino }}</div>
+                {% if c.saida_imediata %}<span class="selo-agora">A sair agora</span>{% endif %}
             </div>
 
-            <div class="card-meta">
+            <div class="detalhes">
                 {% if not c.saida_imediata %}
-                    <span class="num">{{ c.hora }}</span>
-                    <span class="meta-sep">·</span>
-                    <span class="num">{{ c.data }}</span>
-                    <span class="meta-sep">·</span>
+                    <span class="num">{{ c.hora }}</span><span class="sep">·</span>
+                    <span class="num">{{ c.data }}</span><span class="sep">·</span>
                 {% endif %}
-                <span class="chip">🏄 {{ c.tipo_prancha }}</span>
-                <span class="meta-sep">·</span>
+                <span class="chip">🏄 {{ c.tipo_prancha }}</span><span class="sep">·</span>
                 {% if c.lotado %}
                     <span>Sem vagas</span>
                 {% else %}
@@ -233,46 +54,24 @@
                 {% endif %}
             </div>
 
-            <div class="card-bottom">
-                <div class="motorista">
-                    <div class="avatar">
-                        {% if m.foto_url %}
-                            <img src="{{ url_for('static', filename='uploads/' + m.foto_url) }}" alt="">
-                        {% else %}
-                            {{ m.nome.split()[0][0] }}{% if m.nome.split()|length > 1 %}{{ m.nome.split()[-1][0] }}{% endif %}
-                        {% endif %}
-                    </div>
-                    <div>
-                        <div class="motorista-nome">{{ m.nome.split()[0] }}</div>
-                        <div class="motorista-sinais">
-                            {% if media %}
-                                <span class="estrela num">★ {{ media }}</span>
-                            {% else %}
-                                <span class="chip-novo">Novo</span>
-                            {% endif %}
-                            {% if boleias %}
-                                <span class="meta-sep">·</span>
-                                <span class="num">{{ boleias }} {{ 'boleia' if boleias == 1 else 'boleias' }}</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
+            <div class="rodape">
+                {{ motorista(c.motorista) }}
                 {% if c.lotado %}
-                    <span class="btn-fantasma">Cheia</span>
+                    <span class="btn btn-fantasma">Cheia</span>
                 {% else %}
-                    <a href="/reservar/{{ c.id }}" class="btn-primario" onclick="event.stopPropagation()">Reservar</a>
+                    <a href="/reservar/{{ c.id }}" class="btn btn-primario" onclick="event.stopPropagation()">Reservar</a>
                 {% endif %}
             </div>
 
         </div>
         {% endfor %}
     {% else %}
-        <div class="empty">
+        <div class="cartao cartao-vazio">
             <p>Nenhuma barca disponível de momento 🏖️</p>
             {% if current_user.is_authenticated %}
-                <a href="/nova" class="btn-primario">+ Publicar a primeira barca</a>
+                <a href="/nova" class="btn btn-primario">+ Publicar a primeira barca</a>
             {% else %}
-                <a href="/registro" class="btn-primario">Criar conta e publicar</a>
+                <a href="/registro" class="btn btn-primario">Criar conta e publicar</a>
             {% endif %}
         </div>
     {% endif %}

@@ -1,0 +1,36 @@
+{# Componentes de HTML partilhados (o CSS está em base.html). #}
+
+{# Avatar: foto de perfil, ou as iniciais do nome. #}
+{% macro avatar(u, classe='avatar') -%}
+<div class="{{ classe }}">
+    {%- if u.foto_url -%}
+        <img src="{{ url_for('static', filename='uploads/' + u.foto_url) }}" alt="">
+    {%- else -%}
+        {{ u.nome.split()[0][0] }}{% if u.nome.split()|length > 1 %}{{ u.nome.split()[-1][0] }}{% endif %}
+    {%- endif -%}
+</div>
+{%- endmacro %}
+
+{# Motorista com sinais de confiança: ★ média (ou "Novo") e nº de boleias.
+   nome_completo só deve ser True para quem participa na barca. #}
+{% macro motorista(m, nome_completo=False) -%}
+{% set media = m.media_avaliacao %}
+{% set boleias = m.boleias_feitas %}
+<div class="motorista">
+    {{ avatar(m) }}
+    <div>
+        <div class="motorista-nome">{{ m.nome if nome_completo else m.nome.split()[0] }}</div>
+        <div class="motorista-sinais">
+            {% if media %}
+                <span class="estrela num">★ {{ media }}</span>
+            {% else %}
+                <span class="chip-novo">Novo</span>
+            {% endif %}
+            {% if boleias %}
+                <span class="sep">·</span>
+                <span class="num">{{ boleias }} {{ 'boleia' if boleias == 1 else 'boleias' }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{%- endmacro %}
